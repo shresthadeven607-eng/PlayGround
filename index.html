@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KATHMANDU RIDE</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111;font-family:Arial,Helvetica,sans-serif}canvas{display:block;width:100%;height:100%}.ui{position:absolute;inset:0;pointer-events:none;color:white;text-shadow:0 2px 3px #000}.top{position:absolute;left:0;right:0;top:0;height:90px;background:linear-gradient(90deg,#071018dd,#102638aa 55%,#071018dd)}.brand{position:absolute;left:38px;top:16px;font-size:25px;font-weight:900;font-style:italic;letter-spacing:1px}.brand b{color:#f4bd21}.brand small{display:block;font-size:12px;color:#a7b7c4;letter-spacing:4px}.mission{position:absolute;top:20px;left:50%;transform:translateX(-50%);width:310px;text-align:center}.mission small{display:block;color:#f3bd22;font-size:11px;font-weight:bold}.mission strong{display:block;font-size:17px;margin-top:4px}.progress{width:220px;height:5px;background:#1d2b35;margin:8px auto;border:1px solid #4c5c66}.progress i{display:block;height:100%;width:0;background:#f5be27;transition:.3s}.cash{position:absolute;right:35px;top:23px;text-align:right}.cash b{color:#f5be27;font-size:22px}.cash small{display:block;color:#dce3e7}.speed{position:absolute;right:32px;bottom:30px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,#17232bcc 55%,#071018dd 56%,#071018dd 64%,#4c5a63 65%,transparent 67%);text-align:center;padding-top:34px}.speed span{font-size:48px;font-weight:900}.speed small{display:block;font-size:11px;color:#cdd5da}.controls{position:absolute;left:28px;bottom:28px;display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px);gap:5px;pointer-events:auto}.controls button{border:1px solid #fff5;background:#152432aa;color:white;font-size:20px;border-radius:6px}.controls button:active{background:#f4bd21;color:#111}.minimap{position:absolute;left:26px;bottom:145px;width:150px;height:150px;border-radius:50%;border:3px solid #263944;background:#9aaf8a99;overflow:hidden}.minimap canvas{width:150px;height:150px}.start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(90deg,#06101bdf 15%,#06101b20 70%);pointer-events:auto}.card{margin-left:-48%;width:380px}.card h1{font-size:50px;line-height:.9;margin:0;font-style:italic}.card h1 em{display:block;color:#f4bd21;font-style:italic}.card p{color:#bdc7ce;max-width:300px}.card button{border:0;background:#f4bd21;color:#111;font-weight:900;font-size:16px;padding:13px 28px;border-radius:3px;cursor:pointer}.start.hidden{display:none}.toast{position:absolute;left:50%;bottom:190px;transform:translateX(-50%);background:#071018cc;border-left:4px solid #f4bd21;padding:10px 18px;font-size:14px;opacity:0;transition:.25s}.toast.show{opacity:1}@media(max-width:700px){.brand{left:15px}.cash{right:15px}.mission{top:64px}.speed{right:12px;width:120px;height:120px}.speed span{font-size:38px}.minimap{width:120px;height:120px}.minimap canvas{width:120px;height:120px}.card{margin-left:0;margin-right:35%;width:260px}.card h1{font-size:38px}.controls{left:12px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="ui">
+ <div class="top"><div class="brand">KATHMANDU <b>RIDE</b><small>NEPAL STREET</small></div><div class="mission"><small>ACTIVE MISSION</small><strong id="missionName">Reach Swoyambhunath</strong><div class="progress"><i id="progress"></i></div></div><div class="cash"><b id="cash">रु 2,500</b><small>BIKE • CLASSIC 350</small></div></div>
+ <div class="speed"><span id="speed">0</span><small>KM/H</small></div>
+ <div class="minimap"><canvas id="map" width="150" height="150"></canvas></div>
+ <div class="controls"><button data-key="ArrowLeft">↶</button><button data-key="ArrowUp">▲</button><button data-key="ArrowRight">↷</button><button data-key="ArrowDown">▼</button></div>
+ <div class="toast" id="toast">CHECKPOINT REACHED!</div>
+</div>
+<div class="start" id="start"><div class="card"><h1>KATHMANDU <em>RIDE</em></h1><p>Ride the streets of Nepal. Reach the sacred landmarks before the timer fades.</p><button id="play">START RIDE</button></div></div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),map=document.getElementById('map'),mctx=map.getContext('2d');
+let W,H,DPR=1;function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
+const keys={};addEventListener('keydown',e=>{keys[e.key]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventEvent&&e.preventDefault()});addEventListener('keyup',e=>keys[e.key]=false);
+document.querySelectorAll('.controls button').forEach(b=>{const k=b.dataset.key;['pointerdown','touchstart'].forEach(t=>b.addEventListener(t,e=>{e.prevent();keys[k]=true},{passive:false}));['pointerup','pointerleave','touchend'].forEach(t=>b.addEventListener(t,e=>keys[k]=false))});
+let started=false,x=0,y=420,angle=-Math.PI/2,speed=0,checkpoint=0,cash=2500,roadV=0;
+const targets=[{name:'Swoyambhunath',x:-260,y:-120},{name:'Pashupatinath',x:420,y:-650},{name:'Thamel',x:-180,y:-950}];
+function dist(a,b,c,d){return Math.hypot(a-c,b-d)}
+function showToast(s){const t=document.getElementById('toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800)}
+document.getElementById('play').onclick=()=>{started=true;document.getElementById('start').classList.add('hidden')};
+const buildings=[];for(let bx=-1200;bx<1200;bx+=110)for(let by=-1400;by<800;by+=130){if(Math.abs(bx%320)<210&&Math.abs(by%420)<180)continue;buildings.push({x:bx+(Math.sin(bx*by)*20),y:by,w:75+(Math.abs(bx*3)%35),h:70+(Math.abs(by*2)%55),c:['#d5c6ad','#b9b8ac','#9ea9a7'][Math.abs(bx+by)%3|0]})}
+function worldToScreen(wx,wy){const cx=W/2,cy=H*.58;const dx=wx-x,dy=wy-y;return {x:cx+dx*Math.cos(-angle)-dy*Math.sin(-angle),y:cy+dx*Math.sin(-angle)+dy*Math.cos(-angle)}}
+function roadPoint(v){return {x:Math.sin(v*.001)*180,y:v}}
+function draw(){requestAnimationFrame(draw);if(started){if(keys.ArrowUp)speed+=.25;if(keys.ArrowDown)speed-=.35;if(!keys.ArrowUp&&!keys.ArrowDown)speed*=.985;if(keys.ArrowLeft)speed&&(--angle,(angle+=-0.018*Math.sign(speed)));if(keys.ArrowRight)speed&&(angle+=0.018*Math.sign(speed));speed=Math.max(-4,Math.min(8,speed));x+=Math.sin(angle)*speed;y-=Math.cos(angle)*speed;roadV+=speed}
+// sky
+let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#86b9d1');g.addColorStop(.55,'#c8d6d2');g.addColorStop(.55,'#9a9b83');g.addColorStop(1,'#7d8168');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+// distant mountains
+ctx.fillStyle='#798886';ctx.beginPath();ctx.moveTo(0,H*.48);for(let i=0;i<=12;i++){let px=i*W/12,ph=100+((i*37)%90);ctx.lineTo(px,H*.54-ph)}ctx.lineTo(W,H*.58);ctx.lineTo(0,H*.58);ctx.fill();
+// road in camera relative coordinates
+const van=worldToScreen(0,y-1800), behind=worldToScreen(0,y+300);ctx.fillStyle='#383d3d';ctx.beginPath();ctx.moveTo(W/2-35,H*.58);ctx.lineTo(W/2+35,H*.58);ctx.lineTo(W/2+(280*(H/900)),H);ctx.lineTo(W/2-(280*(H/900)),H);ctx.fill();
+ctx.fillStyle='#aaa997';ctx.beginPath();ctx.moveTo(W/2-180,H);ctx.lineTo(W/2-35,H*.58);ctx.lineTo(W/2-95,H*.58);ctx.lineTo(W/2-270,H);ctx.fill();ctx.beginPath();ctx.moveTo(W/2+180,H);ctx.lineTo(W/2+35,H*.58);ctx.lineTo(W/2+95,H*.58);ctx.lineTo(W/2+270,H);ctx.fill();
+// road dashes
+ctx.save();ctx.translate(W/2,H*.58);ctx.rotate(-angle);for(let n=-20;n<22;n++){let yy=n*55-roadV%55;if(yy>0&&yy<H*.5){let s=260/(yy+260);ctx.fillStyle='#d9c56a';ctx.fillRect(-4,yy,8,18*s)}}ctx.restore();
+// buildings sorted by depth
+const items=[];for(const b of buildings){let p=worldToScreen(b.x,b.y);if(p.x>-300&&p.x<W+300&&p.y>-200&&p.y<H+150)items.push({...b,p})}items.sort((a,b)=>b.p.y-a.p.y);
+for(const b of items){let scale=Math.max(.25,Math.min(1.6,(H*.58)/(b.p.y+80)));let bw=b.w*scale,bh=b.h*scale;if(bh<4)continue;ctx.fillStyle=b.c;ctx.fillRect(b.p.x-bw/2,b.p.y-bh,bw,bh);ctx.fillStyle='#686e69';ctx.fillRect(b.p.x-bw/2,b.p.y-bh,bw,Math.max(6,bh*.12));ctx.fillStyle='#b9d4cf';for(let i=0;i<3;i++)ctx.fillRect(b.p.x-bw*.35+i*bw*.25,b.p.y-bh*.72,bw*.12,bh*.18)}
+// landmarks
+for(let i=0;i<targets.length;i++){let t=targets[i],p=worldToScreen(t.x,t.y);if(p.x>-300&&p.x<W+300&&p.y>-250&&p.y<H*.8){ctx.save();ctx.translate(p.x,p.y);let s=Math.max(.2,Math.min(1.3,500/Math.abs(p.y-H*.58)));ctx.scale(s,s);if(i===0){ctx.fillStyle='#d9d2b7';ctx.fillRect(-50,-150,100,150);ctx.fillStyle='#d8a43b';ctx.beginPath();ctx.arc(0,-150,38,Math.PI,0);ctx.fill();for(let j=-3;j<=3;j++){ctx.fillStyle=j%2?'#b8752d':'#d69d3a';ctx.beginPath();ctx.arc(j*10,-150-Math.abs(j)*4,9,0,7);ctx.fill()}ctx.fillStyle='#e9e4d4';ctx.fillRect(-70,-18,140,18)}else if(i===1){ctx.fillStyle='#b6a67e';ctx.fillRect(-55,-125,110,125);ctx.fillStyle='#d0c5a3';ctx.fillRect(-90,-18,180,18);ctx.fillStyle='#a77b46';ctx.fillRect(-14,-210,28,85);ctx.beginPath();ctx.moveTo(-28,-210);ctx.lineTo(0,-250);ctx.lineTo(28,-210);ctx.fill()}else{ctx.fillStyle='#e4ddc9';ctx.fillRect(-90,-100,180,100);ctx.fillStyle='#bb4d37';ctx.fillRect(-75,-115,150,15)}ctx.restore();ctx.fillStyle='#fff';ctx.font='bold 15px Arial';ctx.textAlign='center';ctx.fillText(t.name,p.x,p.y+25)}}
+// checkpoint glow
+let t=targets[checkpoint]||targets[targets.length-1],pt=worldToScreen(t.x,t.y);if(dist(x,y,t.x,t.y)<170){ctx.fillStyle='#f4bd21';ctx.beginPath();ctx.arc(pt.x,pt.y+20,18+(Math.sin(Date.now()/150)*4),0,7);ctx.fill();if(dist(x,y,t.x,t.y)<75&&started){checkpoint++;cash+=750;document.getElementById('cash').textContent='रु '+cash.toLocaleString('en-US');showToast(checkpoint>=targets.length?'MISSION COMPLETE!':'CHECKPOINT REACHED!');if(checkpoint>=targets.length){checkpoint=0}}}
+// bike
+ctx.save();ctx.translate(W/2,H*.58+60);ctx.rotate(0);ctx.fillStyle='#111';ctx.beginPath();ctx.ellipse(-48,18,13,28,0,0,7);ctx.ellipse(48,18,13,28,0,0,7);ctx.fill();ctx.fillStyle='#c92525';ctx.beginPath();ctx.moveTo(-50,-15);ctx.lineTo(-28,-50);ctx.lineTo(28,-50);ctx.lineTo(52,-15);ctx.lineTo(36,18);ctx.lineTo(-36,18);ctx.closePath();ctx.fill();ctx.fillStyle='#111';ctx.fillRect(-38,-20,76,12);ctx.fillStyle='#e6a980';ctx.beginPath();ctx.arc(0,-65,16,0,7);ctx.fill();ctx.fillStyle='#292929';ctx.beginPath();ctx.arc(0,-78,18,Math.PI,0);ctx.fill();ctx.restore();
+// HUD update
+document.getElementById('speed').textContent=Math.round(Math.abs(speed)*18);document.getElementById('progress').style.width=(checkpoint/targets.length*100)+'%';if(targets[checkpoint])document.getElementById('missionName').textContent='Reach '+targets[checkpoint].name;
+// minimap
+mctx.clearRect(0,0,150,150);mctx.fillStyle='#9aaf8a';mctx.fillRect(0,0,150,150);mctx.strokeStyle='#c8c5b3';mctx.lineWidth=10;mctx.beginPath();mctx.moveTo(75,150);mctx.lineTo(75,0);mctx.stroke();mctx.strokeStyle='#eee';mctx.lineWidth=1;for(let yy=0;yy<150;yy+=25){mctx.beginPath();mctx.moveTo(20,yy);mctx.lineTo(130,yy);mctx.stroke()}mctx.fillStyle='#f4bd21';mctx.beginPath();mctx.arc(75-(x-x)/8,75+(y+650)/8,4,0,7);mctx.fill();mctx.fillStyle='#e33';let mx=75+(targets[checkpoint]?.x-x)/8,my=75+(targets[checkpoint]?.y-y)/8;mctx.beginPath();mctx.arc(mx,my,5,0,7);mctx.fill();
+}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
